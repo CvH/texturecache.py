@@ -37,20 +37,12 @@ import errno, codecs
 import subprocess
 import tempfile
 
-try:
-  import json
-except:
-  import simplejson as json
-
-if sys.version_info >= (3, 0):
-  import configparser as ConfigParser
-  import io as StringIO
-  import http.client as httplib
-  import urllib.request as urllib2
-  import queue as Queue
-  basestring = (str, bytes)
-else:
-  import ConfigParser, StringIO, httplib, urllib2, Queue
+import json
+import configparser
+import io
+import http.client as httplib
+import urllib.request as urllib2
+import queue as Queue
 
 lock = threading.RLock()
 
@@ -108,10 +100,7 @@ class MyConfiguration(object):
     serial_urls = "assets\.fanart\.tv"
     embedded_urls = "^video, ^music, ^DefaultVideo.png"
 
-    if MyUtility.isPython3:
-      config = ConfigParser.ConfigParser(strict=False)
-    else:
-      config = ConfigParser.SafeConfigParser()
+    config = configparser.ConfigParser(strict=False)
     self.config = config
 
     #Use @section argument if passed on command line
@@ -139,7 +128,7 @@ class MyConfiguration(object):
         if not os.path.exists(self.FILENAME):
           self.FILENAME = os.path.expanduser("~/.config/%s" % self.CONFIG_NAME)
 
-    cfg = StringIO.StringIO()
+    cfg = io.StringIO()
     cfg.write("[%s]\n" % self.GLOBAL_SECTION)
 
     if os.path.exists(self.FILENAME):
@@ -147,10 +136,7 @@ class MyConfiguration(object):
       cfg.write("\n")
 
     cfg.seek(0, os.SEEK_SET)
-    if MyUtility.isPython3:
-      config.read_file(cfg)
-    else:
-      config.readfp(cfg)
+    config.read_file(cfg)
 
     # If a specific section is not passed on the command line, check the config
     # to see if there is a default section property, and if not then default to
@@ -237,10 +223,7 @@ class MyConfiguration(object):
 
     if (web_user and web_pass):
       token = "%s:%s" % (web_user, web_pass)
-      if MyUtility.isPython3:
-        self.WEB_AUTH_TOKEN = base64.encodebytes(bytes(token, "utf-8")).decode()
-      else:
-        self.WEB_AUTH_TOKEN = base64.encodestring(token)
+      self.WEB_AUTH_TOKEN = base64.encodebytes(bytes(token, "utf-8")).decode()
       self.WEB_AUTH_TOKEN = self.WEB_AUTH_TOKEN.replace("\n", "")
     else:
       self.WEB_AUTH_TOKEN = None
@@ -595,18 +578,18 @@ class MyConfiguration(object):
       value = config.get(self.THIS_SECTION, aKey)
       # If value being undefined is valid, return None for undefined values
       if not value and allowundefined: return None
-    except (ConfigParser.NoSectionError, ConfigParser.NoOptionError):
+    except (configparser.NoSectionError, configparser.NoOptionError):
       if self.THIS_SECTION != self.GLOBAL_SECTION:
         try:
           value = config.get(self.GLOBAL_SECTION, aKey)
           # If value being undefined is valid, return None for undefined values
           if not value and allowundefined: return None
-        except ConfigParser.NoOptionError:
+        except configparser.NoOptionError:
           if default is None and not allowundefined:
-            raise ConfigParser.NoOptionError(aKey, "%s (or global section)" % self.THIS_SECTION)
+            raise configparser.NoOptionError(aKey, "%s (or global section)" % self.THIS_SECTION)
       else:
         if default is None and not allowundefined:
-          raise ConfigParser.NoOptionError(aKey, self.GLOBAL_SECTION)
+          raise configparser.NoOptionError(aKey, self.GLOBAL_SECTION)
 
     return value if value else default
 
@@ -918,12 +901,8 @@ class MyLogger():
       self.ISATTY = False
 
     #Ensure stdout/stderr use utf-8 encoding...
-    if MyUtility.isPython3_1:
-      sys.stdout = codecs.getwriter("utf-8")(sys.stdout.detach())
-      sys.stderr = codecs.getwriter("utf-8")(sys.stderr.detach())
-    else:
-      sys.stdout = codecs.getwriter("utf-8")(sys.stdout)
-      sys.stderr = codecs.getwriter("utf-8")(sys.stderr)
+    sys.stdout = codecs.getwriter("utf-8")(sys.stdout.detach())
+    sys.stderr = codecs.getwriter("utf-8")(sys.stderr.detach())
 
   def __del__(self):
     if self.LOGFILE: self.LOGFILE.close()
@@ -2148,7 +2127,7 @@ class MyJSONComms(object):
     if self.config.LOG_REPLAY_FILENAME:
       data = self.logreplay(url, True)
       data = "" if sdata and data == "<raw data>" else data
-      if MyUtility.isPython3 and not rawData:
+      if not rawData:
         data = data.decode("utf-8")
     else:
       if domain:
@@ -2176,7 +2155,7 @@ class MyJSONComms(object):
         if self.WEB_LAST_STATUS == httplib.UNAUTHORIZED:
           raise httplib.HTTPException("Remote web host requires webserver.username/webserver.password properties")
 
-        if MyUtility.isPython3 and not rawData:
+        if not rawData:
           if readAmount == 0:
             data = response.read().decode("utf-8")
           else:
@@ -2236,10 +2215,7 @@ class MyJSONComms(object):
       jsocket = None
     else:
       jsocket = self.getSocket()
-      if MyUtility.isPython3:
-        jsocket.send(bytes(json.dumps(request), "utf-8"))
-      else:
-        jsocket.send(json.dumps(request))
+    jsocket.send(bytes(json.dumps(request), "utf-8"))
 
     ENDOFDATA = True
     LASTIO = 0
@@ -3937,8 +3913,6 @@ class MyWatchedItem(object):
 
 # Helper class...
 class MyUtility(object):
-  isPython3 = (sys.version_info >= (3, 0))
-  isPython3_1 = (sys.version_info >= (3, 1))
   EPOCH = datetime.datetime.utcfromtimestamp(0)
 
   DCData = {}
@@ -3969,27 +3943,12 @@ class MyUtility(object):
         e = -1 if v[-1:] == "/" else None
         v = v[s:e]
 
-    if not MyUtility.isPython3:
-      try:
-        v = bytes(v.encode("iso-8859-1")).decode("utf-8")
-      except UnicodeDecodeError:
-        pass
-      except UnicodeEncodeError:
-        pass
-
     return v
 
   # Quote unquoted filename
   @staticmethod
   def denormalise(value, prefix=True):
     v = value
-
-    if not MyUtility.isPython3:
-      try:
-        v = bytes(v.encode("utf-8"))
-      except UnicodeDecodeError:
-        pass
-
     v = urllib2.quote(v, "")
     if prefix: v = "image://%s/" % v
 
@@ -3997,15 +3956,6 @@ class MyUtility(object):
 
   @staticmethod
   def toUnicode(data):
-    if MyUtility.isPython3: return data
-
-    if isinstance(data, basestring):
-      if not isinstance(data, unicode):
-        try:
-          data = unicode(data, encoding="utf-8", errors="ignore")
-        except UnicodeDecodeError:
-          pass
-
     return data
 
   # Cross-platform basename
@@ -4103,10 +4053,7 @@ class MyUtility(object):
 
       gLogger.log("Top250: Retrieving Top250 Movies from: [%s]" % URL)
       html = urllib2.urlopen(URL)
-      if MyUtility.isPython3:
-        data = html.read().decode('utf-8')
-      else:
-        data = html.read()
+      data = html.read().decode('utf-8')
       html.close()
 
       gLogger.log("Top250: Read %d bytes of data" % len(data))
@@ -5564,7 +5511,7 @@ def queryLibrary(mediatype, query, data, title_name, id_name, work=None, mitems=
               if MATCHED: break
             matched_value = ", ".join(str(x) for x in temp)
           else:
-            if isinstance(temp, basestring): temp = MyUtility.normalise(temp, strip=True)
+            if isinstance(temp, str): temp = MyUtility.normalise(temp, strip=True)
             MATCHED = evaluateCondition(temp, condition, value)
             if inverted: MATCHED = not MATCHED
             matched_value = temp
@@ -6236,7 +6183,7 @@ def getIntFloatStr(aField, aValue):
       return "%s" % aValue
 
   # For everything else, try to work out the data type from the value
-  isString = (type(aValue) == str if MyUtility.isPython3 else type(aValue) in [str, unicode])
+  isString = (type(aValue) == str)
   if isString:
     if (aValue.startswith('"') and aValue.endswith('"')) or \
        (aValue.startswith("'") and aValue.endswith("'")):
@@ -6357,7 +6304,7 @@ def setDetails_worker(jcomms, mtype, libraryid, kvpairs, title, dryRun, itemnum,
         pairs[KEY] = []
         for item in pair:
           if item: pairs[KEY].append(getIntFloatStr(KEY, item) if typeconversion else item)
-      elif (isinstance(pair, basestring)) and pair.startswith("[") and pair.endswith("]"):
+      elif (isinstance(pair, str)) and pair.startswith("[") and pair.endswith("]"):
         pairs[KEY] = []
         for item in [x.strip() for x in pair[1:-1].split(",")]:
           if item: pairs[KEY].append(getIntFloatStr(KEY, item) if typeconversion else item)
@@ -8261,10 +8208,7 @@ def getLatestVersion_ex(url, headers=None):
     else:
       response = urllib2.urlopen(url)
 
-    if MyUtility.isPython3:
-      data = response.read().decode("utf-8")
-    else:
-      data = response.read()
+    data = response.read().decode("utf-8")
 
     items = data.replace("\n","").split(" ")
 

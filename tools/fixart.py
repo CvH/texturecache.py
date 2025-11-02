@@ -39,19 +39,9 @@ import os, sys, re, codecs, json, argparse
 
 # Helper class...
 class MyUtility(object):
-  isPython3 = (sys.version_info >= (3, 0))
 
   @staticmethod
   def toUnicode(value):
-    if MyUtility.isPython3: return value
-
-    if isinstance(value, basestring):
-      if not isinstance(value, unicode):
-        try:
-          value = unicode(value, encoding="utf-8", errors="ignore")
-        except UnicodeDecodeError:
-          pass
-
     return value
 
 def printout(msg, newline=True):

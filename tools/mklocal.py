@@ -38,14 +38,10 @@
 from __future__ import print_function
 import sys, os, codecs, json, argparse, re, shutil
 
-if sys.version_info >= (3, 0):
-  import urllib.request as urllib2
-else:
-  import urllib2
+import urllib.request as urllib2
 
 # Helper class...
 class MyUtility(object):
-  isPython3 = (sys.version_info >= (3, 0))
 
   # Convert filename into consistent UTF-8
   # representation for both Python2 and Python3
@@ -53,38 +49,15 @@ class MyUtility(object):
   def toutf8(value):
     if not value: return value
 
-    if not MyUtility.isPython3:
-      try:
-        value = value.encode("utf-8")
-      except UnicodeDecodeError:
-        pass
-      except UnicodeEncodeError:
-        pass
-
     return value
 
   # Quote unquoted filename
   @staticmethod
   def fromUnicode2(value):
-    if not MyUtility.isPython3:
-      try:
-        value = bytes(value.encode("utf-8"))
-      except UnicodeDecodeError:
-        pass
-
     return value
 
   @staticmethod
   def toUnicode(value):
-    if MyUtility.isPython3: return value
-
-    if isinstance(value, basestring):
-      if not isinstance(value, unicode):
-        try:
-          value = unicode(value, encoding="utf-8", errors="ignore")
-        except UnicodeDecodeError:
-          pass
-
     return value
 
   # Used to extract # from fanart# or thumb#
